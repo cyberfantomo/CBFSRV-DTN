@@ -1,9 +1,7 @@
 ## 04.04.2026 | [Русский](/README.md) | [English](/README.en_EN.md)
 ## Version: v1.0.0
 
-### DTN (Double Transit Node) is a lightweight utility for deploying an isolated entry point that performs transparent, pass-through traffic forwarding to a primary node.
-
-It operates as a transparent tunnel without inspection, modification, or decryption, separating the entry point from the core infrastructure.
+### DTN (Double Transit Node) is a lightweight utility for deploying an isolated entry point that performs transparent, pass-through traffic forwarding to a primary node. It operates as a transparent tunnel without inspection, modification, or decryption, separating the entry point from the core infrastructure.
 
 #### DTN Overview:
 
