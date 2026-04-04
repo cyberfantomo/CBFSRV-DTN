@@ -99,8 +99,8 @@ show_banner() {
     echo -e "${DIM}разделяя точку входа и основную инфраструктуру.${NC}"
   
     echo ""
-    echo -e "${WHITE}FLOW:${NC}  ${NEON}Client → ISP → DTN → VPN/Proxy → Internet${NC}"
-    echo -e "${WHITE}СХЕМА:${NC} ${NEON}Клиент → Провайдер → DTN → VPN/Proxy → Интернет${NC}"
+    echo -e "${WHITE}TRAFFIC ROUTE:${NC}  ${NEON}Client → ISP → DTN → VPN/Proxy → Internet${NC}"
+    echo -e "${WHITE}МАРШРУТ ТРАФИКА:${NC} ${NEON}Клиент → Провайдер → DTN → VPN/Proxy → Интернет${NC}"
     echo ""
 
     echo -e "${DIM}repo:${NC} ${WHITE}github.com/cyberfantomo/CBFSRV-DTN${NC}"
