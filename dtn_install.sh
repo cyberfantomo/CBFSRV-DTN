@@ -162,10 +162,10 @@ configure_split_rule() {
     echo -e "${BLOOD}IP назначения / target ip:${NC}"
     read -p "  : " IP
 
-    echo -e "${BLOOD}Входящий порт / inbound:${NC}"
+    echo -e "${BLOOD}Входящий порт / inbound${NC} ${DIM}(этот сервер / this DTN node):${NC}"
     read -p "  : " IN_PORT
 
-    echo -e "${BLOOD}Исходящий порт / outbound:${NC}"
+    echo -e "${BLOOD}Исходящий порт / outbound${NC} ${DIM}(целевой сервер / target node):${NC}"
     read -p "  : " OUT_PORT
 
     echo -e "${BLOOD}Протокол (tcp/udp):${NC}"
