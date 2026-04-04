@@ -48,6 +48,9 @@ prepare_system() {
     systemctl enable netfilter-persistent >/dev/null 2>&1
     systemctl start netfilter-persistent >/dev/null 2>&1
 
+systemctl daemon-reload
+systemctl enable dtn-iptables.service >/dev/null 2>&1
+
 cat > /etc/systemd/system/dtn-iptables.service << 'EOF'
 [Unit]
 Description=DTN restore iptables
@@ -61,9 +64,6 @@ RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
 EOF
-
-systemctl daemon-reload
-systemctl enable dtn-iptables.service >/dev/null 2>&1
 
     modprobe nf_conntrack 2>/dev/null
     sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
