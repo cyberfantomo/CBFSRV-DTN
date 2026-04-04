@@ -35,9 +35,9 @@ prepare_system() {
     local SELF
     SELF="$(realpath "$0")"
 
-    if [ "$SELF" != "$BIN" ]; then
-        cp -f "$SELF" "$BIN"
-        chmod +x "$BIN"
+    if [ ! -f "$BIN" ]; then
+    curl -Ls https://raw.githubusercontent.com/cyberfantomo/CBFSRV-DTN/main/dtn_install.sh -o "$BIN"
+    chmod +x "$BIN"
     fi
 
     apt-get update -y >/dev/null 2>&1
