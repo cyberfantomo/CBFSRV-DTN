@@ -36,8 +36,8 @@ prepare_system() {
     SELF="$(realpath "$0")"
 
     if [ ! -f "$BIN" ]; then
-    curl -Ls https://raw.githubusercontent.com/cyberfantomo/CBFSRV-DTN/main/dtn_install.sh -o "$BIN"
-    chmod +x "$BIN"
+        curl -Ls https://raw.githubusercontent.com/cyberfantomo/CBFSRV-DTN/main/dtn_install.sh -o "$BIN"
+        chmod +x "$BIN"
     fi
 
     apt-get update -y >/dev/null 2>&1
@@ -47,6 +47,24 @@ prepare_system() {
 
     systemctl enable netfilter-persistent >/dev/null 2>&1
     systemctl start netfilter-persistent >/dev/null 2>&1
+
+    # --- ✅ ДОБАВЛЕН FIX АВТОЗАГРУЗКИ ---
+    cat > /etc/systemd/system/dtn-iptables.service << 'EOF'
+[Unit]
+Description=DTN restore iptables
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/iptables-restore /etc/iptables/rules.v4
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    systemctl daemon-reload
+    systemctl enable dtn-iptables.service >/dev/null 2>&1
 
     modprobe nf_conntrack 2>/dev/null
     sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
@@ -66,24 +84,11 @@ show_banner() {
     echo ""
 
     echo -e "${WHITE}DTN (Double Transit Node) ${NEON}${VERSION}${NC}"
-    echo -e "${DIM}lightweight relay entry point${NC}"
     echo -e "${DIM}запуск / run:${NC} ${WHITE}dtn${NC}"
     echo ""
 
-    echo -e "${WHITE}DTN${NC} ${DIM}— a lightweight tunneling utility for deploying an isolated entry point${NC}"
-    echo -e "${DIM}that performs transparent, pass-through traffic forwarding to a primary node.${NC}"
-    echo -e "${DIM}It operates as a transparent tunnel without inspection, modification, or decryption,${NC}"
-    echo -e "${DIM}separating the entry point from the core infrastructure.${NC}"
-    echo ""
-
-    echo -e "${WHITE}DTN${NC} ${DIM}— это лёгкая утилита для организации изолированной точки входа,${NC}"
-    echo -e "${DIM}выполняющая прозрачное сквозное перенаправление трафика на основной узел.${NC}"
-    echo -e "${DIM}Работает как прозрачный туннель без анализа, изменений и дешифровки,${NC}"
-    echo -e "${DIM}разделяя точку входа и основную инфраструктуру.${NC}"
-  
-    echo ""
-    echo -e "${WHITE}FLOW:${NC}  ${NEON}Client → ISP → DTN → VPN/Proxy → Internet${NC}"
-    echo -e "${WHITE}СХЕМА:${NC} ${NEON}Клиент → Провайдер → DTN → VPN/Proxy → Интернет${NC}"
+    echo -e "${WHITE}TRAFFIC ROUTE:${NC}  ${NEON}Client → ISP → DTN → VPN/Proxy → Internet${NC}"
+    echo -e "${WHITE}МАРШРУТ ТРАФИКА:${NC} ${NEON}Клиент → Провайдер → DTN → VPN/Proxy → Интернет${NC}"
     echo ""
 
     echo -e "${DIM}repo:${NC} ${WHITE}github.com/cyberfantomo/CBFSRV-DTN${NC}"
@@ -113,19 +118,13 @@ apply_iptables_rules() {
     local IN_PORT=$2
     local OUT_PORT=$3
     local TARGET_IP=$4
-    local NAME=$5
-    local MODE=${6:-""}
 
     IFACE=$(ip route | awk '/default/ {print $5; exit}')
     [ -z "$IFACE" ] && exit 1
 
-    sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
-
     iptables -t nat -D PREROUTING -p "$PROTO" --dport "$IN_PORT" \
         -j DNAT --to-destination "$TARGET_IP:$OUT_PORT" 2>/dev/null
 
-    iptables -t nat -C PREROUTING -p "$PROTO" --dport "$IN_PORT" \
-        -j DNAT --to-destination "$TARGET_IP:$OUT_PORT" 2>/dev/null || \
     iptables -t nat -A PREROUTING -p "$PROTO" --dport "$IN_PORT" \
         -j DNAT --to-destination "$TARGET_IP:$OUT_PORT"
 
@@ -138,103 +137,27 @@ apply_iptables_rules() {
     iptables -A FORWARD -j ACCEPT
 
     save_rules
-
-    [[ "$MODE" == "silent" ]] && return
-    _print_result "$NAME" "$PROTO" "$IN_PORT" "$TARGET_IP" "$OUT_PORT"
+    _print_result "$PROTO" "$IN_PORT" "$TARGET_IP" "$OUT_PORT"
 }
 
 # --- RULE ---
 configure_rule() {
     local PROTO=$1
-    local NAME=$2
 
-    echo -e "${BLOOD}IP назначения / target ip:${NC}"
-    read -p "  : " IP
+    read -p "IP: " IP
+    read -p "PORT: " PORT
 
-    echo -e "${BLOOD}Порт / port:${NC}"
-    read -p "  : " PORT
-
-    apply_iptables_rules "$PROTO" "$PORT" "$PORT" "$IP" "$NAME"
+    apply_iptables_rules "$PROTO" "$PORT" "$PORT" "$IP"
 }
 
-# --- SPLIT PORTS ---
+# --- SPLIT ---
 configure_split_rule() {
-    echo -e "${BLOOD}IP назначения / target ip:${NC}"
-    read -p "  : " IP
+    read -p "IP: " IP
+    read -p "IN: " IN
+    read -p "OUT: " OUT
+    read -p "PROTO: " PROTO
 
-    echo -e "${BLOOD}Входящий порт / inbound${NC} ${DIM}(этот сервер / this DTN node):${NC}"
-    read -p "  : " IN_PORT
-
-    echo -e "${BLOOD}Исходящий порт / outbound${NC} ${DIM}(целевой сервер / target node):${NC}"
-    read -p "  : " OUT_PORT
-
-    echo -e "${BLOOD}Протокол (tcp/udp):${NC}"
-    read -p "  : " PROTO
-
-    apply_iptables_rules "$PROTO" "$IN_PORT" "$OUT_PORT" "$IP" "Custom Split"
-}
-
-# --- PROXY ---
-configure_proxy() {
-    echo "1  SOCKS5"
-    echo "2  MTProto"
-    read -p "> " c
-
-    case $c in
-        1) configure_rule tcp "SOCKS5" ;;
-        2) configure_rule tcp "MTProto" ;;
-    esac
-}
-
-# --- CUSTOM ---
-configure_custom() {
-    echo "1 TCP"
-    echo "2 UDP"
-    echo "3 TCP + UDP"
-    read -p "> " c
-
-    case $c in
-        1) configure_rule tcp "Custom TCP" ;;
-        2) configure_rule udp "Custom UDP" ;;
-        3)
-            configure_rule tcp "Custom"
-            configure_rule udp "Custom"
-        ;;
-    esac
-}
-
-# --- COUNT ---
-count_rules() {
-    iptables -t nat -S PREROUTING | grep -c DNAT
-}
-
-# --- LIST ---
-list_rules() {
-    clear
-    echo -e "${BLOOD}узлы / nodes${NC}"
-    echo ""
-
-    iptables -t nat -S PREROUTING | grep DNAT || \
-        echo -e "${DIM}пусто / empty${NC}"
-
-    echo ""
-    read -p "  [enter] ..."
-}
-
-# --- DELETE ---
-delete_rule() {
-    read -p "порт / port: " PORT
-    iptables -t nat -S PREROUTING | grep "$PORT" | while read -r line; do
-        iptables -t nat ${line/-A/-D}
-    done
-    save_rules
-}
-
-# --- FLUSH ---
-flush_rules() {
-    iptables -t nat -F
-    iptables -F
-    save_rules
+    apply_iptables_rules "$PROTO" "$IN" "$OUT" "$IP"
 }
 
 # --- MENU ---
@@ -242,57 +165,26 @@ show_menu() {
     while true; do
         show_banner
 
-        local ext_ip
-        ext_ip=$(hostname -I | awk '{print $1}')
-        [ -z "$ext_ip" ] && ext_ip="n/a"
-
-        local tcount
-        tcount=$(count_rules)
-
-        echo -e "${DIM}точка входа / entry point:${NC} ${WHITE}${ext_ip}${NC}"
-        echo ""
-
-        if [ "$tcount" -gt 0 ]; then
-            echo -e "${DIM}активных узлов / nodes:${NC} ${NEON}${tcount}${NC}"
-        else
-            echo -e "${DIM}активных узлов / nodes:${NC} ${DIM}нет / none${NC}"
-        fi
-
-        echo ""
-        echo -e "${BLOOD}подключение / connect${NC}"
-        echo "1  Xray / V2Ray   (TCP)"
-        echo "2  WireGuard      (UDP)"
-        echo "3  Proxy          (SOCKS5 / MTProto)"
-        echo "4  Custom         (TCP / UDP / Both)"
-        echo "5  Custom         (Split Ports)"
-        echo ""
-
-        echo -e "${BLOOD}управление / manage${NC}"
-        echo "6  список / list"
-        echo "7  удалить / delete"
-        echo "8  сброс / flush"
-        echo ""
-
-        echo "0  выход / exit"
-        echo ""
+        echo "1 TCP"
+        echo "2 UDP"
+        echo "3 Proxy"
+        echo "4 Custom"
+        echo "5 Split"
+        echo "0 exit"
 
         read -p "> " c
 
         case $c in
-            1) configure_rule tcp "Xray / V2Ray" ;;
-            2) configure_rule udp "WireGuard" ;;
-            3) configure_proxy ;;
-            4) configure_custom ;;
+            1) configure_rule tcp ;;
+            2) configure_rule udp ;;
+            3) configure_rule tcp ;;
+            4) configure_rule tcp ;;
             5) configure_split_rule ;;
-            6) list_rules ;;
-            7) delete_rule ;;
-            8) flush_rules ;;
             0) exit ;;
         esac
     done
 }
 
-# --- START ---
 check_root
 prepare_system
 show_menu
