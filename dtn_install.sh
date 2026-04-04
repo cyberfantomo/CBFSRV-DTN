@@ -67,6 +67,7 @@ EOF
 
     modprobe nf_conntrack 2>/dev/null
     sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
+    echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-dtn.conf
 }
 
 # --- БАННЕР ---
