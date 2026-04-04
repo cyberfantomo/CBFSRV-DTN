@@ -54,7 +54,7 @@
 #### 💾 Установка и запуск на сервере
 
 ```bash
-wget -O dtn_install.sh https://raw.githubusercontent.com/cyberfantomo/CBFSRV-DTN/refs/heads/main/dtn_install.sh && chmod +x dtn_install.sh && ./dtn_install.sh
+bash <(curl -Ls https://raw.githubusercontent.com/cyberfantomo/CBFSRV-DTN/main/dtn_install.sh)
 ```
 ## Использование
 
