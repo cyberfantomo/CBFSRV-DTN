@@ -48,9 +48,6 @@ prepare_system() {
     systemctl enable netfilter-persistent >/dev/null 2>&1
     systemctl start netfilter-persistent >/dev/null 2>&1
 
-systemctl daemon-reload
-systemctl enable dtn-iptables.service >/dev/null 2>&1
-
 cat > /etc/systemd/system/dtn-iptables.service << 'EOF'
 [Unit]
 Description=DTN restore iptables
@@ -64,6 +61,9 @@ RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
 EOF
+
+    systemctl daemon-reload
+    systemctl enable dtn-iptables.service >/dev/null 2>&1
 
     modprobe nf_conntrack 2>/dev/null
     sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1
@@ -97,7 +97,7 @@ show_banner() {
     echo -e "${DIM}выполняющая прозрачное сквозное перенаправление трафика на основной узел.${NC}"
     echo -e "${DIM}Работает как прозрачный туннель без анализа, изменений и дешифровки,${NC}"
     echo -e "${DIM}разделяя точку входа и основную инфраструктуру.${NC}"
-  
+
     echo ""
     echo -e "${WHITE}TRAFFIC ROUTE:${NC}  ${NEON}Client → ISP → DTN → VPN/Proxy → Internet${NC}"
     echo -e "${WHITE}МАРШРУТ ТРАФИКА:${NC} ${NEON}Клиент → Провайдер → DTN → VPN/Proxy → Интернет${NC}"
